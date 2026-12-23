@@ -2,7 +2,7 @@ import * as esbuild from 'esbuild';
 import fs from 'fs';
 import http from 'http';
 // 遊戲放在別的網址（例如 GitHub Pages）時，用環境變數 SERVER 指定房間伺服器
-const SERVER=(process.env.SERVER||'').replace(/\/$/,'');
+const SERVER=(process.env.SERVER??(process.argv.includes('--pages')?'https://world-rush.ganbei-night.workers.dev':'')).replace(/\/$/,'');
 async function build(){
   const r=await esbuild.build({entryPoints:['src/main.js'],bundle:true,minify:true,format:'iife',write:false,target:'es2020',charset:'utf8',legalComments:'none',define:{SERVER:JSON.stringify(SERVER)}});
   const js=r.outputFiles[0].text.replace(/<\/script/g,'<\\/script');

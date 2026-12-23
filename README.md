@@ -28,7 +28,7 @@ GitHub Pages 只提供網頁，連線對戰需要另外部署 `worker/`（Cloudf
 1. `npx wrangler login`
 2. 在 `wrangler.jsonc` 的 `ALLOW` 填入遊戲網址的來源，例如 `https://帳號.github.io`
 3. `npm run deploy`
-4. 以環境變數 `SERVER` 指定伺服器網址後，重新執行 `npm run pages`
+4. 把 `build.mjs` 裡 `--pages` 用的伺服器網址改成自己的（或用環境變數 `SERVER` 指定），再執行 `npm run pages`
 
 沒有設定伺服器時，遊戲會自動隱藏「和朋友玩」。
 

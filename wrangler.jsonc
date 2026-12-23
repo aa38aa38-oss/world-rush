@@ -3,7 +3,7 @@
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   // 允許連線的外部遊戲網址，用逗號分隔
-  "vars": { "ALLOW": "" },
+  "vars": { "ALLOW": "https://aa38aa38-oss.github.io" },
   "send_metrics": false,
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
