@@ -4,8 +4,9 @@ import {PADS,ORBS,G,glideVy,flatSlope} from './world.js';
 import {clamp,lerp,damp,rng,smooth} from './util.js';
 // 過彎：load=|曲率|×速度²。抓地過彎的外推力大、超過 GRIP 會推頭掉速；甩尾外推力小、掉速少，甩完有短加速
 export const CORNER={push:.56,drift:.12,grip:22,scrub:.95,slide:-3,foe:.42,tb:.7,hint:30,pin:.016,pinV:50};
-// 難度：foe=對手速度加減, push=外推力倍率, gas=氮氣補充倍率, crash=髮夾彎撞牆後的速度
-export const DIFF=[{zh:'簡單',foe:-3,push:.85,gas:1.35,crash:26},{zh:'普通',foe:2.5,push:1,gas:1,crash:19.5},{zh:'困難',foe:6,push:1.15,gas:.75,crash:16}];
+// 難度：foe=對手速度加減, push=外推力倍率, gas=氮氣補充倍率
+// 髮夾彎不甩尾時會自動減速到 slow 安全通過（grip=此時的外推力）；甩尾可以用更高速度過彎
+export const DIFF=[{zh:'簡單',foe:-9,push:.85,gas:1.35,slow:37,grip:.12},{zh:'普通',foe:-4,push:1,gas:1,slow:35,grip:.145},{zh:'困難',foe:1,push:1.15,gas:.75,slow:33,grip:.17}];
 export const NEED=.25;               // 氮氣集滿這麼多才能啟動
 // 前方 m 公尺內的下一個髮夾彎
 export const pinAhead=(s,m)=>BENDS.find(p=>p.s0>s-1&&p.s0-s<m);
@@ -19,7 +20,7 @@ export class Sim{
   get prog(){const l=LEVELS[this.lv];return clamp((this.p.s-l.s0)/(l.fin-l.s0));}
   // net={id,grid:[{id,name}]}：沒有真人的編號由電腦車補滿 8 台
   reset(net=null){const r=rng(11),S0=LEVELS[this.lv].s0;this.net=net;this.host=!net;this.hitT=0;this.wall=0;this.t=0;this.go=false;this.done=false;this.ev=[];this.orb=ORBS.map(o=>({...o,got:-9}));this.stats={drift:0,air:0,hit:0,pass:0,top:0};
-    this.p={s:S0,d:4.2,v:0,yaw:0,slip:0,y:roadY(S0),vy:0,air:false,airT:0,nitro:.25,lock:false,glide:0,daze:0,scr:0,boost:0,pad:0,drift:0,st:0,rank:8,fin:0,brk:0,turbo:0,scrub:0};
+    this.p={s:S0,d:4.2,v:0,yaw:0,slip:0,y:roadY(S0),vy:0,air:false,airT:0,nitro:.25,lock:false,glide:0,boost:0,pad:0,drift:0,st:0,rank:8,fin:0,brk:0,turbo:0,scrub:0};
     this.ai=NAMES.map((n,i)=>({n,i,s:S0+(i+1)*9.5,d:i%2?4.2:-4.2,v:0,y:0,vy:0,air:false,sk:73.4+i*.95+r()*.8,lane:0,lt:r()*3,ph:r()*9,yaw:0,fin:0,bump:0,boost:0,look:i,id:i}));
     if(net){const pos=k=>({s:S0+(k<4?9:0),d:[-6,-2,2,6][k%4]});const hu=net.grid.map((g,k)=>({...g,...pos(k)})),ids=new Set(hu.map(h=>h.id)),free=[0,1,2,3,4,5,6,7].filter(i=>!ids.has(i)),my=hu.find(h=>h.id===net.id);this.p.s=my.s;this.p.d=my.d;this.p.y=roadY(my.s);
       this.ai=[...hu.filter(h=>h!==my).map(h=>({n:h.name,id:h.id,i:7,rem:true,s:h.s,d:h.d,v:0,vy:0,air:false,yaw:0,fin:0,bump:0,boost:0,slip:0,st:0})),...free.map((id,k)=>({...this.ai[k],id,s:S0+20+k*9.5}))];}
@@ -34,18 +35,21 @@ export class Sim{
   step(dt,inp){const p=this.p,E=this.ev,DF=DIFF[this.df],FIN=this.fin,gas=x=>{p.nitro=Math.min(1,p.nitro+x*DF.gas);};if(!this.go)return;this.t+=this.done&&!this.net?0:dt;
     // ---- 玩家 ----
     p.st=damp(p.st,inp.steer,11,dt);const k=curv(p.s);const drifting=inp.brake&&Math.abs(p.st)>.25&&p.v>(Math.abs(k)>CORNER.pin?16:38)&&!p.air;const pin=Math.abs(k)>CORNER.pin;
-    const load=Math.abs(k)*p.v*p.v,C=CORNER;p.scrub=!drifting&&!p.air?clamp((load-C.grip)/20,0,1.3):0;
+    const load=Math.abs(k)*p.v*p.v,C=CORNER;p.scrub=!drifting&&!p.air&&!pin?clamp((load-C.grip)/20,0,1.3):0;
     if(drifting&&load>12)p.turbo=Math.min(1.2,p.turbo+dt);else if(!drifting&&p.turbo){if(p.turbo>.45&&!p.air){p.pad=Math.max(p.pad,C.tb+p.turbo*.5);E.push('turbo');}p.turbo=0;}
     p.drift=damp(p.drift,drifting?Math.sign(p.st):0,drifting?6:4,dt);
     // 氮氣：集滿 25% 才能啟動，按住消耗；用完要放開、重新集滿才能再按
     if(!inp.nitro)p.lock=false;const can=inp.nitro&&!p.lock&&p.v>12&&!this.done;
     if(can&&(p.boost?p.nitro>0:p.nitro>=NEED)){if(!p.boost)E.push('nitro');p.boost=1;p.nitro=Math.max(0,p.nitro-dt*(p.air?.30:.40));if(p.nitro<=0){p.boost=0;p.lock=true;E.push('empty');}}else{if(can&&!p.boost){E.push('dry');p.lock=true;}p.boost=0;}
-    const gl=p.air&&p.boost&&(p.glide||p.y-roadY(p.s)>.5);if(gl&&!p.glide){E.push('glide');p.vy=Math.max(p.vy,flatSlope(p.s)*p.v)+2.5;}p.glide=gl?1:0;p.daze=Math.max(0,p.daze-dt);p.scr=Math.max(0,(p.scr||0)-dt);
-    p.pad=Math.max(0,p.pad-dt);const top=this.done?0:73+(p.boost?17:0)+(p.pad>0?10:0);let acc=(top-p.v)*(p.v<top?.62:.7)+(p.v<60&&!this.done?9:0);if(p.boost||p.pad>0)acc+=9;if(p.daze>0)acc=Math.min(acc,7);
+    const gl=p.air&&p.boost&&(p.glide||p.y-roadY(p.s)>.5);if(gl&&!p.glide){E.push('glide');p.vy=Math.max(p.vy,flatSlope(p.s)*p.v)+2.5;}p.glide=gl?1:0;
+    p.pad=Math.max(0,p.pad-dt);const top=this.done?0:73+(p.boost?17:0)+(p.pad>0?10:0);let acc=(top-p.v)*(p.v<top?.62:.7)+(p.v<60&&!this.done?9:0);if(p.boost||p.pad>0)acc+=9;// 髮夾彎前沒按甩尾：車子自己收油，約 50 公尺內降到安全速度
+    if(!drifting&&!p.air&&!this.done){let lim=999;for(let x=0;x<=56;x+=8)if(Math.abs(curv(p.s+x))>C.pin){lim=Math.sqrt(DF.slow**2+84*x);break;}if(p.v>lim)acc=Math.min(acc,-clamp((p.v-lim)*6,0,46));}
     if(inp.brake&&!this.done)acc-=drifting?(load>12?C.slide+clamp((load-C.pinV)*.8,0,62):10):44;if(!this.done)acc-=p.scrub*20*C.scrub;if(this.done)acc=-Math.min(26,p.v*1.4+3);p.v=clamp(p.v+acc*dt,0,108);
     const auth=.27+.14*Math.abs(p.drift),yt=p.st*auth*smooth(4,30,p.v);p.yaw=damp(p.yaw,yt,p.glide?6:p.air?1.6:8,dt);p.slip=damp(p.slip,p.drift*.34+p.st*.04,6,dt);
-    const push=p.air?0:DF.push*k*p.v*p.v*lerp(C.push,C.drift,Math.min(1,Math.abs(p.drift)*1.25));p.vd=p.v*Math.sin(p.yaw)-push;p.d+=p.vd*dt;p.s+=p.v*Math.cos(p.yaw)/(1-clamp(p.d*k,-.3,.3))*dt;
-    const lim=HALF+.75;if(Math.abs(p.d)>lim){const sg=Math.sign(p.d),vn=Math.abs(p.v*Math.sin(p.yaw)-push);p.d=sg*lim;p.vd=0;if(pin&&!drifting&&p.scr>0){p.v=Math.min(p.v,DF.crash+5);p.scr=.5;this.wall=.25;}else if(pin&&vn>9&&!p.air&&p.v>DF.crash+4){p.scr=1.2;E.push(['crash',sg,Math.min(vn,20)]);this.stats.hit++;p.v=DF.crash;p.daze=.9;p.boost=0;p.pad=0;p.turbo=0;p.yaw=-sg*.05;}else if(vn>3.2&&!this.wall){E.push(['wall',sg,vn]);this.stats.hit++;p.v*=1-clamp(vn*.012,.03,.22);p.yaw=-sg*.05;}else p.v-=p.v*.10*dt;this.wall=.25;}this.wall=Math.max(0,(this.wall||0)-dt)||0;
+    const push=p.air?0:DF.push*k*p.v*p.v*lerp(pin?DF.grip:C.push,pin?C.drift*.85:C.drift,Math.min(1,Math.abs(p.drift)*1.25));p.vd=p.v*Math.sin(p.yaw)-push;
+    // 髮夾彎輔助：有往彎內打方向時，靠近內外側牆邊會慢慢收住
+    if(pin&&!p.air&&p.st*Math.sign(k)>.2&&p.vd*p.d>0)p.vd*=1-smooth(3.5,7.5,Math.abs(p.d));p.d+=p.vd*dt;p.s+=p.v*Math.cos(p.yaw)/(1-clamp(p.d*k,-.3,.3))*dt;
+    const lim=HALF+.75;if(Math.abs(p.d)>lim){const sg=Math.sign(p.d),vn=Math.abs(p.v*Math.sin(p.yaw)-push);p.d=sg*lim;p.vd=0;if(vn>3.2&&!this.wall){E.push(['wall',sg,vn]);this.stats.hit++;p.v*=1-clamp(vn*.01,.03,.12);p.yaw=-sg*.05;}else p.v-=p.v*.10*dt;this.wall=.25;}this.wall=Math.max(0,(this.wall||0)-dt)||0;
     let imp=0;if(p.glide){p.airT+=dt;p.vy=glideVy(p.vy,p.airT,dt,flatSlope(p.s)*p.v);p.y+=p.vy*dt;const gy=roadY(p.s);if(p.y<=gy){p.y=gy;p.air=false;p.glide=0;p.vy=flatSlope(p.s)*p.v;imp=4;}}else imp=this.vert(p,dt);if(imp)E.push(['land',imp]);if(p.air)this.stats.air+=dt;
     if(drifting){if(load>12)gas(dt*.13);this.stats.drift+=dt;}p.brk=inp.brake?1:0;this.stats.top=Math.max(this.stats.top,p.v);
     for(const q of PADS)if(Math.abs(q.s-p.s)<4&&Math.abs(q.d-p.d)<2.6&&!p.air&&p.pad<1){p.pad=1.5;E.push('pad');}
