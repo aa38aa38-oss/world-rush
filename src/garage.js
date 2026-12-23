@@ -27,7 +27,7 @@ export class Garage{
     $('gt').onclick=e=>{const b=e.target.closest('button');if(b){this.tab=+b.dataset.t;this.ta=TABS[this.tab][1];this.idle=0;this.ui();}};
     $('gs').onclick=e=>{const b=e.target.closest('button');if(b){this.slot=+b.dataset.s;this.save();this.rebuild();this.ui();}};
     $('gx').onclick=()=>this.close();$('g0').onclick=()=>{this.cars[this.slot]=ok(START[this.slot]);this.save();this.rebuild();this.ui();};$('gr').onclick=()=>{this.random();};
-    const d=$('gd');let id=null,lx=0,ly=0;const L=e=>this.portrait?[e.clientY,innerWidth-e.clientX]:[e.clientX,e.clientY];
+    const d=$('gd');let id=null,lx=0,ly=0;const L=e=>{const k=+$('stage').style.getPropertyValue('--k')||1;return this.portrait?[e.clientY/k,(innerWidth-e.clientX)/k]:[e.clientX/k,e.clientY/k];};
     d.addEventListener('pointerdown',e=>{id=e.pointerId;[lx,ly]=L(e);try{d.setPointerCapture(id);}catch{}});d.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const [x,y]=L(e);this.ta+=(x-lx)*.011;this.a+=(x-lx)*.011;this.el=clamp(this.el+(y-ly)*.005,.05,.75);lx=x;ly=y;this.idle=0;$('gn').style.opacity=0;});for(const n of ['pointerup','pointercancel'])d.addEventListener(n,()=>id=null);
     d.addEventListener('wheel',e=>{this.zoom=clamp(this.zoom*(1+e.deltaY*.001),.7,1.4);},{passive:true});
     const c=$('gc');c.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;if(s.ct){this.ct=s.ct;this.ui();}else if(s.c)this.set(this.ct,s.c,true);else if(s.p)this.preset(s.p);else if(s.k){this.nat(s.k,+s.v);this.set(s.k,+s.v,true);}else if(s.n)this.set('num',(this.cfg.num+ +s.n+100)%100,true);});

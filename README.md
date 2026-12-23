@@ -14,7 +14,7 @@
 ```
 npm install
 npm run dev      # 單人版 http://localhost:5178
-npm run online   # 含連線對戰 http://localhost:8787
+npm run online   # 含連線對戰 http://localhost:8931
 npm test
 npm run pages    # 產生 docs/，供 GitHub Pages 使用
 ```
