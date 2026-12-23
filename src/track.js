@@ -4,20 +4,37 @@ export const DS=4, SEG=1900, CITIES=9, LEN=SEG*CITIES, N=Math.ceil((LEN+900)/DS)
 export const HALF=8.5;               // 可行駛半寬
 export const B=i=>i*SEG;             // 第 i 站起點
 export const cityAt=s=>clamp(Math.floor(s/SEG),0,CITIES-1);
+// 三關：每關三座城市。s0=起跑格最後一排, fin=終點線
+export const LEVELS=[
+  {s0:58,fin:B(3)-150,zh:'城市之夜',c:0},{s0:B(3)+140,fin:B(6)-235,zh:'古都與海灣',c:3},{s0:B(6)+165,fin:LEN-20,zh:'極地到巔峰',c:6}];
+export const levelOf=s=>s<B(3)?0:s<B(6)?1:2;
 // 跳台 {s:起跳點, len:坡長, h:高度}
 export const RAMPS=[
-  {s:B(1)-140,len:46,h:3.6},{s:B(1)+1050,len:36,h:2.4},{s:B(3)+1010,len:44,h:3.6},
-  {s:B(5)+1300,len:36,h:2.4},{s:B(6)+760,len:44,h:3.4},{s:B(7)+900,len:38,h:2.6},{s:B(8)-120,len:120,h:17},{s:B(8)+980,len:40,h:3}];
+  [0,420,44,3.2],[0,1400,38,2.8],[0,1760,46,3.6],[1,700,44,3.4],[1,1560,40,3],[2,930,46,3.4],[2,1470,40,3],
+  [3,480,44,3.4],[3,770,46,3.8],[4,470,42,3.2],[4,720,40,3],[4,1480,44,3.4],[5,240,42,3.2],[5,620,46,3.6],[5,1370,46,3.8],
+  [6,340,42,3.2],[6,1080,46,3.8],[6,1450,44,3.4],[7,500,44,3.4],[7,1330,46,3.8],[7,1780,120,17],[8,1180,44,3.6],[8,1500,46,4]].map(([c,u,len,h])=>({s:B(c)+u,len,h}));
+export const AIR=300;                // 起跳後保留給滑翔的距離
+export const airAt=s=>RAMPS.some(r=>s>r.s-r.len&&s<r.s+AIR);
 const kap=new Float32Array(N+1),head=new Float64Array(N+1),X=new Float64Array(N+1),Y=new Float64Array(N+1),Z=new Float64Array(N+1),hs=new Float64Array(N+1);
-{ // 彎道：直線與彎道交錯，總朝向限制在 ±0.75 rad，保證不會自我交叉
+// 髮夾彎：o=Ω 型（90° 進、180° U 型、90° 出），s=連續兩個 180°。dir=往哪一側繞出去（-1 左、1 右）
+const HP=[['o',0,900,-1,33],['o',1,1010,1,32],['o',2,190,-1,31],['s',3,1110,-1,30],['o',4,1020,1,29],['s',5,980,1,29],['s',6,650,-1,28],['s',7,850,-1,28],['s',8,400,-1,27],['s',8,760,-1,27]];
+export const PINS=[],ZONES=[],BENDS=[];       // PINS：每個 180° 彎 {s0,s1,dir}；ZONES：整段範圍；BENDS：所有要提示的急彎
+{ const turn=(s,ang,R)=>{const len=Math.abs(ang)*R/.8,n=Math.round(len/DS),i0=Math.round(s/DS),w=[];let q=0;for(let i=0;i<=n;i++){const e=smooth(0,.2,i/n)*smooth(1,.8,i/n);w.push(e);q+=e;}for(let i=0;i<=n;i++)kap[i0+i]=ang*w[i]/(q*DS);BENDS.push({s0:s,s1:(i0+n)*DS,dir:Math.sign(ang),u:Math.abs(ang)>2});return(i0+n)*DS;};
+  for(const [ty,c,u,e,R] of HP){let s=B(c)+u;const a=s,pi=Math.PI,pin=(d)=>{const b=s;s=turn(s,d*pi,R);PINS.push({s0:b,s1:s,dir:d});};
+    if(ty==='o'){s=turn(s,e*pi/2,42)+28;pin(-e);s=turn(s+28,e*pi/2,42);}else{pin(e);s+=64;pin(-e);}
+    ZONES.push({s0:a,s1:s});}
+  // 其餘彎道：直線與彎道交錯，越後面的關卡越彎；總朝向限制在 ±0.75 rad
+  const CALM=[[B(1)-200,B(1)+90],[B(1)+190,B(1)+320],[B(1)+480,B(1)+640],[B(2)-150,B(2)+150],[B(2)+930,B(2)+1240],[B(6)-215,B(6)+130],[B(7)-140,B(7)+150],[B(7)+215,B(7)+675],[LEN-170,LEN+900]];
   const R=rng(77);let s=230,h=0;
   while(s<LEN-330){
-    const len=110+R()*130,k=(.0028+R()*.0046);let sg=R()<.5?-1:1;if(h>.32)sg=-1;if(h<-.32)sg=1;
-    const near=RAMPS.find(r=>s+len>r.s-r.len-50&&s<r.s+130);
-    if(near){s=near.s+135;continue;}
+    const lv=levelOf(s);let len=110+R()*120,k=(.0032+R()*.0046)*[1.15,1.35,1.5][lv];let sg=R()<.5?-1:1;if(h>.32)sg=-1;if(h<-.32)sg=1;
+    const near=RAMPS.find(r=>s+len>r.s-r.len-50&&s<r.s+110);if(near){s=near.s+112;continue;}
+    const zn=ZONES.find(z=>s+len>z.s0-50&&s<z.s1+30);if(zn){if(zn.s0-55-s>80&&s<zn.s0){len=zn.s0-55-s;}else{s=zn.s1+32;continue;}}
+    const gr=LEVELS.find(l=>s+len>l.s0-70&&s<l.s0+90);if(gr){s=gr.s0+92;continue;} // 起跑區保持筆直
+    if(CALM.some(([a,b])=>s+len>a&&s<b))k=Math.min(k,.0036);k=Math.min(k,(sg*h<0?.8+Math.abs(h):.8-Math.abs(h))/(len*.7));
     const n=Math.round(len/DS),i0=Math.round(s/DS);
     for(let i=0;i<=n;i++){const e=smooth(0,.3,i/n)*smooth(1,.7,i/n);kap[i0+i]=sg*k*e;}
-    h+=sg*k*len*.7;s+=len+30+R()*110;
+    h+=sg*k*len*.7;s+=len+26+R()*80;
   }
 }
 // 每站的起伏幅度與海拔
@@ -42,3 +59,12 @@ export function place(s,d,h=0,out={}){
   let px=samp(X,s),pz=samp(Z,s);
   if(s<0){px+=Math.sin(a)*s;pz-=Math.cos(a)*s;}
   out.x=px+Math.cos(hh)*d;out.z=pz+Math.sin(hh)*d;out.y=flatY(s)+h;out.h=hh;return out;}
+
+// ---- 髮夾彎附近：同一塊地可能同時靠近好幾段路，用這些函式決定歸哪一段、高度多少 ----
+// 回傳附近的中心線取樣；離髮夾彎很遠就回傳 null（不需要處理）
+export function field(s){if(!ZONES.some(z=>s>z.s0-420&&s<z.s1+420))return null;const F=[];for(let q=s-620;q<=s+620;q+=8){if(q<0||q>LEN+700)continue;F.push([samp(X,q),samp(Z,q),samp(Y,q),q]);}return F;}
+// 與「別段路」的最近距離
+export function otherDist(F,s,x,z,gap=45){let m=1e12;for(const f of F){if(Math.abs(f[3]-s)<gap)continue;const a=f[0]-x,b=f[1]-z,q=a*a+b*b;if(q<m)m=q;}return Math.sqrt(m);}
+// 以距離加權的地面高度：只跟位置有關，所以相鄰路段的地面會接在一起
+export function blendY(F,x,z){let w=0,y=0;for(const f of F){const a=f[0]-x,b=f[1]-z,q=1/((a*a+b*b+4)**2);w+=q;y+=q*f[2];}return y/w;}
+export const pinAt=s=>PINS.find(p=>s>p.s0&&s<p.s1);

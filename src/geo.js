@@ -1,14 +1,16 @@
 // 幾何合併器：把一個區塊的所有建築/道具寫進同一個 BufferGeometry（一次繪製）
 import * as THREE from 'three';
-import {place} from './track.js';
+import {place,curv,otherDist} from './track.js';
 const _c=new THREE.Color();
 export class Geo{
-  constructor(ox=0,oy=0,oz=0){this.o=[ox,oy,oz];this.p=[];this.n=[];this.c=[];this.u=[];this.a=[];this.i=[];this.v=0;this.m=new THREE.Matrix4();this.stack=[];this.tags={};this.k=null;this.col=[1,1,1];this.aux=[0,.8,0,0];}
+  constructor(ox=0,oy=0,oz=0){this.o=[ox,oy,oz];this.p=[];this.n=[];this.c=[];this.u=[];this.a=[];this.i=[];this.v=0;this.m=new THREE.Matrix4();this.stack=[];this.tags={};this.k=null;this.col=[1,1,1];this.aux=[0,.8,0,0];this.F=null;this.mk=null;}
+  // 髮夾彎內側或別段路的地盤：把上一個 at() 之後畫的東西全部撤掉
+  cut(){if(!this.mk)return;for(const m of this.mk)if(m){const g=m[0];g.v=m[1];g.i.length=m[2];g.p.length=g.n.length=g.c.length=m[3];g.u.length=m[4];g.a.length=m[5];}this.mk=null;}
   // 設定目前材質 color, {e:自發光, r:粗糙, m:金屬, t:表面類型}
   key(k,cfg,o){this.mat(cfg[k],o);this.k=k;return this;} // 可即時換色的部位
   mat(color,o={}){this.k=null;_c.set(color);this.col=[_c.r,_c.g,_c.b];this.aux=[o.e||0,o.r??.8,o.m||0,o.t||0];return this;}
   // 以賽道座標設定原點
-  at(s,d,h=0,rot=0,sc=1){const q=place(s,d,h);this.m.makeRotationY(-q.h+rot);if(sc!==1)this.m.scale(new THREE.Vector3(sc,sc,sc));this.m.setPosition(q.x-this.o[0],q.y-this.o[1],q.z-this.o[2]);return this;}
+  at(s,d,h=0,rot=0,sc=1){const q=place(s,d,h);if(this.F){this.cut();const A=Math.abs(d),k=curv(s);if(A>11.6&&(Math.abs(k)>.014&&Math.sign(k)===Math.sign(d)||otherDist(this.F,s,q.x,q.z)<Math.max(A+(A>14?3:0),18)))this.mk=[this,this.pair].map(g=>g&&[g,g.v,g.i.length,g.p.length,g.u.length,g.a.length]);}this.m.makeRotationY(-q.h+rot);if(sc!==1)this.m.scale(new THREE.Vector3(sc,sc,sc));this.m.setPosition(q.x-this.o[0],q.y-this.o[1],q.z-this.o[2]);return this;}
   push(x=0,y=0,z=0,ry=0,rx=0,rz=0,s=1){this.stack.push(this.m.clone());const t=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx,ry,rz,'YXZ'));if(s!==1)t.scale(new THREE.Vector3(s,s,s));t.setPosition(x,y,z);this.m.multiply(t);return this;}
   pop(){this.m=this.stack.pop();return this;}
   vert(x,y,z,nx,ny,nz,u,v){const e=this.m.elements;
@@ -55,7 +57,7 @@ export class Geo{
           this.vert(t.x-this.o[0],t.y-this.o[1],t.z-this.o[2],Math.cos(t.h)*nl[0]*sg,nl[1]*sg,Math.sin(t.h)*nl[0]*sg,s-s0,uu);}}
       for(let i=0;i<n;i++){const q=b0+i*2;if(!flip)this.i.push(q,q+1,q+3,q,q+3,q+2);else this.i.push(q,q+3,q+1,q,q+2,q+3);}U+=w;}
     this.m=save;return this;}
-  build(){const g=new THREE.BufferGeometry(),f=(a,n)=>new THREE.BufferAttribute(new Float32Array(a),n);
+  build(){this.cut();const g=new THREE.BufferGeometry(),f=(a,n)=>new THREE.BufferAttribute(new Float32Array(a),n);
     g.setAttribute('position',f(this.p,3));g.setAttribute('normal',f(this.n,3));g.setAttribute('color',f(this.c,3));g.setAttribute('uv',f(this.u,2));g.setAttribute('aux',f(this.a,4));
     g.setIndex(this.v>65535?new THREE.BufferAttribute(new Uint32Array(this.i),1):new THREE.BufferAttribute(new Uint16Array(this.i),1));g.computeBoundingSphere();g.userData.tags=this.tags;return g;}
 }

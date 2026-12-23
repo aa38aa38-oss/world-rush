@@ -1,0 +1,3 @@
+// 需要 three.js 的測試先打包再執行：node bundle-run.mjs 檔案...
+import * as esbuild from 'esbuild';import {spawnSync} from 'child_process';import fs from 'fs';
+for(const f of process.argv.slice(2)){const o='dist/.'+f;fs.mkdirSync('dist',{recursive:true});await esbuild.build({entryPoints:[f],bundle:true,platform:'node',format:'esm',outfile:o,logLevel:'error'});const r=spawnSync(process.execPath,[o],{stdio:'inherit'});fs.unlinkSync(o);if(r.status)process.exit(r.status);}

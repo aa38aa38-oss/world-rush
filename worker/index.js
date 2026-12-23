@@ -16,13 +16,13 @@ const cleanName=n=>String(n??'').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202
 // 外觀設定只允許「短字串或整數」的平面物件；內容由各玩家端再驗證一次
 function cleanCfg(c){const o={};if(c&&typeof c==='object'&&!Array.isArray(c))for(const k of Object.keys(c).slice(0,40)){const v=c[k];if(!/^\w{1,12}$/.test(k))continue;if(Number.isInteger(v)&&v>=0&&v<1000)o[k]=v;else if(typeof v==='string'&&v.length<=12)o[k]=v;}return o;}
 export class Room extends DurableObject{
-  constructor(ctx,env){super(ctx,env);this.rate=new Map();this.seen={};this.min=+env.MIN_FIN||100;ctx.blockConcurrencyWhile(async()=>{this.r=await ctx.storage.get('r')||null;});}
-  async open(code){if(this.r)return false;this.r={code,phase:'lobby',owner:-1,host:-1,start:0,grid:null,first:0,res:{},born:Date.now(),pl:{}};await this.save();return true;}
+  constructor(ctx,env){super(ctx,env);this.rate=new Map();this.seen={};this.min=+env.MIN_FIN||40;ctx.blockConcurrencyWhile(async()=>{this.r=await ctx.storage.get('r')||null;});}
+  async open(code){if(this.r)return false;this.r={code,phase:'lobby',owner:-1,host:-1,lv:0,df:1,start:0,grid:null,first:0,res:{},born:Date.now(),pl:{}};await this.save();return true;}
   async save(){if(!this.r)return;await this.ctx.storage.put('r',this.r);await this.arm();}
   ids(){return Object.keys(this.r.pl).map(Number);}
   att(ws){return ws.deserializeAttachment()||{id:-1,at:0};}
   cast(m,not){const s=JSON.stringify(m);for(const w of this.ctx.getWebSockets()){const a=this.att(w);if(a.id>=0&&a.id!==not)try{w.send(s);}catch{}}}
-  view(){const r=this.r;return['w',{code:r.code,phase:r.phase,owner:r.owner,host:r.host,start:r.start,grid:r.grid,res:r.res,pl:this.ids().map(i=>{const p=r.pl[i];return{id:i,name:p.name,cfg:p.cfg,ready:p.ready,on:p.on,race:p.race};})}];}
+  view(){const r=this.r;return['w',{code:r.code,phase:r.phase,owner:r.owner,host:r.host,lv:r.lv||0,df:r.df??1,start:r.start,grid:r.grid,res:r.res,pl:this.ids().map(i=>{const p=r.pl[i];return{id:i,name:p.name,cfg:p.cfg,ready:p.ready,on:p.on,race:p.race};})}];}
   // owner：可以按開始的人；host：負責計算電腦車的人（切到背景就換手）
   elect(){const r=this.r,on=this.ids().filter(i=>r.pl[i].on);if(!r.pl[r.owner])r.owner=on[0]??this.ids()[0]??-1;const c=on.filter(i=>r.phase!=='race'||r.pl[i].race);if(!c.includes(r.host)||r.pl[r.host].away)r.host=c.find(i=>!r.pl[i].away)??c[0]??-1;}
   async sync(){this.elect();await this.save();this.cast(this.view());}
@@ -46,6 +46,7 @@ export class Room extends DurableObject{
         // 負責電腦車的人無聲斷線（沒有關閉訊號）超過 2.5 秒就換人
         this.seen[id]=n;if(p.away===2)p.away=0;const h=r.host;if(h!==id&&r.pl[h]&&n>r.start+3000&&n-(this.seen[h]||r.start)>2500){r.pl[h].away=2;this.elect();if(h!==r.host)return this.sync();}return;}
       case'r':p.ready=m[1]?1:0;return this.sync();
+      case'l':if(id!==r.owner||r.phase!=='lobby'||![0,1,2].includes(m[1])||![0,1,2].includes(m[2]))return;r.lv=m[1];r.df=m[2];return this.sync();
       case'c':p.name=cleanName(m[1]);p.cfg=cleanCfg(m[2]);return this.sync();
       case'a':p.away=m[1]?1:0;{const h=r.host;this.elect();if(h!==r.host)return this.sync();}return;
       case'go':if(id!==r.owner||r.phase!=='lobby')return;{for(const i of this.ids())if(!r.pl[i].on)delete r.pl[i];const ids=this.ids(),h=ids.slice();for(let i=h.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[h[i],h[j]]=[h[j],h[i]];}for(const i of ids)Object.assign(r.pl[i],{race:1,ready:0});r.phase='race';r.start=n+6000;r.first=0;r.res={};r.grid=h.map(i=>({id:i,name:r.pl[i].name,cfg:r.pl[i].cfg}));return this.sync();}

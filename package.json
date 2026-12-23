@@ -9,7 +9,7 @@
     "online": "node build.mjs && wrangler dev --port 8931 --var MIN_FIN:5",
     "pages": "node build.mjs --pages",
     "deploy": "node build.mjs && wrangler deploy",
-    "test": "node test-geo.mjs && node sim-test.mjs .15"
+    "test": "node track-test.mjs && node bundle-run.mjs test-geo.mjs block-test.mjs && node sim-test.mjs .12"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
