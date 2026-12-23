@@ -1,0 +1,17 @@
+// 每站的天空、光線、霧、天氣
+import {B} from './track.js';
+export const ENV=[
+ {id:'taipei',zh:'台北',en:'TAIPEI',top:'#070a24',hor:'#3a1d4e',gnd:'#0c0a18',i:.9,sun:'#8fa6ff',sd:[-.4,.7,-.5],si:.55,env:.75,fog:'#24163c',fd:.0017,night:1,wet:.85,cloud:.45,cc:'#2c2142',star:.35,aur:0,city:1,mtn:.12,disc:.25,neon:'#ff3f9a',exp:1.12,tint:'#ffffff',wx:'rain',wa:.35,wc:'#a9b8ff',bar:'#d3102b',surf:[0,0,0]},
+ {id:'paris',zh:'巴黎',en:'PARIS',top:'#3f6fb0',hor:'#ffb676',gnd:'#8a6a52',i:1,sun:'#ffb060',sd:[-.55,.27,-.78],si:3.6,env:.95,fog:'#e6ab7c',fd:.0014,night:.12,wet:0,cloud:.55,cc:'#ffd3b0',star:0,aur:0,city:.45,mtn:0,disc:1,neon:'#ffb070',exp:.92,tint:'#fff6ea',wx:'petal',wa:.10,wc:'#d99a3c',bar:'#1c3f94',surf:[0,0,0]},
+ {id:'london',zh:'倫敦',en:'LONDON',top:'#6f8296',hor:'#bcc6cc',gnd:'#59626a',i:.85,sun:'#eef2ff',sd:[.5,.62,-.4],si:1.3,env:1.1,fog:'#a9b5bd',fd:.0023,night:.28,wet:.7,cloud:1,cc:'#c3cad0',star:0,aur:0,city:.5,mtn:0,disc:.1,neon:'#ffc27a',exp:.95,tint:'#f2f8ff',wx:'rain',wa:.7,wc:'#dbe6f0',bar:'#a5111c',surf:[0,0,0]},
+ {id:'egypt',zh:'埃及',en:'EGYPT',top:'#1f6fc0',hor:'#efdcbc',gnd:'#c08c54',i:1.05,sun:'#ffe2b0',sd:[.55,.55,-.45],si:4.2,env:.95,fog:'#eac08a',fd:.0012,night:0,wet:0,cloud:.12,cc:'#ffffff',star:0,aur:0,city:0,mtn:0,disc:1,neon:'#ffb060',exp:.86,tint:'#fffaf0',wx:'sand',wa:.45,wc:'#e9bd84',bar:'#c98b2b',surf:[0,.95,0]},
+ {id:'kyoto',zh:'京都',en:'KYOTO',top:'#51538f',hor:'#ffc3b0',gnd:'#6d5a62',i:.92,sun:'#ffc9a6',sd:[-.5,.3,-.8],si:3.0,env:1.1,fog:'#d9aab4',fd:.0019,night:.45,wet:0,cloud:.6,cc:'#ffb9b4',star:.1,aur:0,city:0,mtn:.55,disc:1,neon:'#ff9a5a',exp:1,tint:'#fff4f6',wx:'petal',wa:.9,wc:'#ffc4d6',bar:'#b3261c',surf:[0,.0,2]},
+ {id:'singapore',zh:'新加坡',en:'SINGAPORE',top:'#050b1f',hor:'#12384e',gnd:'#06141c',i:.95,sun:'#b8d4ff',sd:[.3,.8,-.4],si:1.0,env:.85,fog:'#0f2c3e',fd:.0016,night:1,wet:1,cloud:.7,cc:'#1c3240',star:.1,aur:0,city:1.25,mtn:0,disc:0,neon:'#21d6ff',exp:1.12,tint:'#ffffff',wx:'rain',wa:1,wc:'#cfe9ff',bar:'#d3122b',surf:[0,0,0]},
+ {id:'antarctica',zh:'南極',en:'ANTARCTICA',top:'#0b1c4a',hor:'#7fb0d8',gnd:'#5f86a8',i:.8,sun:'#ffd6b8',sd:[.6,.16,-.78],si:1.7,env:1.1,fog:'#7fa9cc',fd:.0015,night:.35,wet:.12,cloud:.2,cc:'#a9c6e6',star:.9,aur:1.15,city:0,mtn:.6,disc:.8,neon:'#4fffc0',exp:1,tint:'#f2f9ff',wx:'snow',wa:.7,wc:'#ffffff',bar:'#1779c4',surf:[.95,0,0]},
+ {id:'newyork',zh:'紐約',en:'NEW YORK',top:'#141a4a',hor:'#e0705a',gnd:'#2a1c2c',i:.85,sun:'#ff9a70',sd:[-.6,.2,-.75],si:1.2,env:.85,fog:'#6e4358',fd:.0016,night:.92,wet:.55,cloud:.55,cc:'#a55a68',star:.15,aur:0,city:1.35,mtn:0,disc:.6,neon:'#ff8a3c',exp:1.05,tint:'#ffffff',wx:'rain',wa:.12,wc:'#ffd9c0',bar:'#e0a400',surf:[0,0,0]},
+ {id:'everest',zh:'聖母峰',en:'EVEREST',top:'#1450ac',hor:'#bfd0ea',gnd:'#dfe8f4',i:1,sun:'#ffe6c4',sd:[-.6,.33,-.72],si:3.8,env:1.05,fog:'#a9c0e4',fd:.0010,night:0,wet:0,cloud:.25,cc:'#ffffff',star:.2,aur:0,city:0,mtn:1,disc:1,neon:'#ffffff',exp:.86,tint:'#fffaf4',wx:'snow',wa:.9,wc:'#ffffff',bar:'#20409a',surf:[.8,0,0]}];
+// 第 i 站與前一站的銜接：a/b=場景切換門檻, fog=中點霧濃度, 顏色, tube=隧道範圍
+export const TR=[null,
+ {a:112,b:40,tube:[-128,70],zh:'空運跨洲'},{a:118,b:20,tube:[-130,130],zh:'英法海底隧道'},{a:120,b:70,fog:.026,fc:'#d9a467',zh:'沙塵暴'},
+ {a:110,b:60,fog:.017,fc:'#e0a98c',zh:'神殿之門'},{a:110,b:60,fog:.017,fc:'#7d6d92',zh:'櫻花隧道'},{a:130,b:90,fog:.013,fc:'#6b97b4',zh:'破冰船'},
+ {a:112,b:20,tube:[-120,130],zh:'冰洞直通地鐵'},{a:100,b:60,fog:.030,fc:'#f2f2fa',zh:'衝上雲霄'}];

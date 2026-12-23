@@ -1,0 +1,12 @@
+{
+  "name": "world-rush",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  // 允許連線的外部遊戲網址，用逗號分隔
+  "vars": { "ALLOW": "" },
+  "send_metrics": false,
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  // 免費方案只能用 SQLite 型的 Durable Object
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}
