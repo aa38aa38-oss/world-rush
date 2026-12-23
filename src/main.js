@@ -70,7 +70,17 @@ let online=null;let st='load',paused=false,cd=0,lit=0,lastC=-1,shake=0,autoP=/[?
 const fmt=t=>`${t/60|0}:${(t%60).toFixed(2).padStart(5,'0')}`;
 $('route').innerHTML=ENV.map((e,i)=>`<i style="left:${i/9*100}%"><b>${e.zh}</b></i>`).join('')+'<u id="me"></u>';
 function show(s){st=s;stage.dataset.s=s;}
-function fullscreen(){snd.start();snd.mute(!store.get('snd',true));const el=document.documentElement;if(matchMedia('(pointer:coarse)').matches&&el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation?.lock?.('landscape').catch(()=>{})).catch(()=>{});}
+// 全螢幕＋鎖定橫向。Android 直接支援；iPhone 不開放網頁全螢幕，改教玩家加入主畫面
+const doc=document.documentElement,reqF=doc.requestFullscreen||doc.webkitRequestFullscreen,isF=()=>!!(document.fullscreenElement||document.webkitFullscreenElement),IPH=/iPhone|iPod/.test(navigator.userAgent);let noF=false;
+if(navigator.standalone||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches)stage.classList.add('app');
+const lockL=async()=>{try{await screen.orientation.lock('landscape');}catch{}rz();};
+// 有些 App 內建瀏覽器收到請求後完全不回應，所以自己等 1.5 秒確認
+async function enterF(){if(!isF()){let bad=false;Promise.resolve(reqF.call(doc,{navigationUI:'hide'})).catch(()=>{bad=true;});for(let i=0;i<15&&!bad&&!isF();i++)await new Promise(r=>setTimeout(r,100));if(!isF())throw Error('fullscreen');}await lockL();}
+function fullscreen(){snd.start();snd.mute(!store.get('snd',true));if(matchMedia('(pointer:coarse)').matches&&reqF&&!IPH&&!noF&&!isF())enterF().catch(()=>{});}
+function tipF(){$('tiph').textContent=IPH?'iPhone 全螢幕玩法':'這個瀏覽器不能全螢幕';$('tipb').innerHTML=IPH?'<ol><li>用 Safari 打開遊戲，點 <b>分享</b>（找不到就先點 ⋯）</li><li>選 <b>加入主畫面</b></li><li>從主畫面的 <b>環球狂飆</b> 圖示打開，就是全螢幕</li></ol><p>不加也能玩：把手機橫著拿就是橫向畫面。</p>':'<p>請改用 <b>Chrome</b> 打開這個網址，再按一次全螢幕。<br>不換也能玩：把手機橫著拿就是橫向畫面。</p>';$('tip').classList.add('show');if(st==='race'&&!paused&&!online?.racing)togglePause();}
+async function toggleF(){snd.start();if(isF()){noF=true;try{await(document.exitFullscreen||document.webkitExitFullscreen).call(document);}catch{}return;}noF=false;if(IPH||!reqF)return tipF();try{await enterF();}catch{tipF();}}
+for(const id of ['fs','fs2'])$(id).onclick=()=>{$(id).blur();toggleF();};$('tipx').onclick=()=>$('tip').classList.remove('show');
+for(const n of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{const f=isF();$('fs').firstChild.textContent=f?'離開全螢幕':'全螢幕';$('fs2').setAttribute('aria-label',f?'離開全螢幕':'全螢幕');rz();});
 function start(){fullscreen();sim.reset();begin();}
 function begin(){if(st==='garage')garage.close();lastC=-1;cd=0;lit=0;camP.ok=false;sim.go=false;paused=false;stage.classList.remove('paused');stage.classList.toggle('mp',!!online?.racing);show('race');$('lights').className='show';[...$('lights').children].forEach(l=>l.className='');}
 function togglePause(){if(st!=='race')return;if(online?.racing){$('pzh').textContent='連線比賽不會暫停';stage.classList.toggle('paused');return;}$('pzh').textContent='已暫停';paused=!paused;stage.classList.toggle('paused',paused);snd.pause(paused);}
